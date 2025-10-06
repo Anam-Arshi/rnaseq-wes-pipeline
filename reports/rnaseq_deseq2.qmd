@@ -1,0 +1,28 @@
+---
+title: "Bulk RNA-seq: Salmon + DESeq2"
+format: html
+---
+
+library(tximport)
+library(readr)
+library(DESeq2)
+
+samples <- read_csv("metadata/samples.csv") # sample,condition,quant
+files <- setNames(samples$quant, samples$sample)
+tx2gene <- read_csv("metadata/tx2gene.csv") # transcript,gene
+
+txi <- tximport(files,
+type = "salmon",
+tx2gene = tx2gene,
+countsFromAbundance = "lengthScaledTPM")
+
+coldata <- data.frame(row.names = samples$sample,
+condition = factor(samples$condition))
+
+dds <- DESeqDataSetFromTximport(txi, colData = coldata, design = ~ condition)
+dds <- DESeq(dds)
+res <- results(dds, contrast = c("condition", levels(coldata$condition), levels(coldata$condition)))
+res <- lfcShrink(dds, coef = 2, res = res, type = "apeglm")
+
+write.csv(as.data.frame(res), file = "results/deseq2_results.csv")
+
